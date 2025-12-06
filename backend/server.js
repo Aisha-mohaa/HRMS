@@ -1,14 +1,40 @@
-const mongoose = require("mongoose")
-const express = require("express")
-const app = express()
-const cors = require("cors")
-require("dotenv").config()
-const Port = process.env.Port;
+const mongoose = require("mongoose");
+const express = require("express");
+const app = express();
+const cors = require("cors");
+const helmet = require("helmet");
+const rateLimit = require("express-rate-limit");
+require("dotenv").config();
 
-app.use(express.json())
-app.use(cors())
+// ENV Variables
+const PORT = process.env.PORT;
+const DB_URL = process.env.DB_URL;
 
-mongoose.connect(process.env.DB_Url).then(()=> console.log("success connection"))
-.catch((err)=> console.log("mongoose connection err", err))
+// Security Middlewares
+app.use(cors());
+app.use(helmet());
+app.use(express.json({ limit: "10kb" }));
 
-app.listen(Port, ()=> console.log("server is runnig"))
+// Rate limiting (100 request / 15 min)
+app.use(
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 100,
+    message: "Too many requests, try again later.",
+  })
+);
+
+// Routes
+const authRoute = require("./routes/authRouter");
+app.use("/api/auth", authRoute);
+
+// Database Connection
+mongoose
+  .connect(DB_URL)
+  .then(() => console.log("✅ success connection"))
+  .catch((err) => console.log("❌ mongoose connection err", err));
+
+// Run Server
+app.listen(PORT, () =>
+  console.log(` Server is running on port ${PORT}`)
+);
